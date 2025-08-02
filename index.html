@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>University Enrollment</title>
+    <style>
+        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background-color: #f0f2f5; }
+        .container { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 350px; }
+        h2 { text-align: center; color: #333; margin-top: 0; }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: 0.25rem; }
+        input, select { width: 100%; padding: 0.5rem; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        button { width: 100%; padding: 0.7rem; border: none; border-radius: 4px; background-color: #007bff; color: white; cursor: pointer; font-size: 1rem; }
+        button:hover { background-color: #0056b3; }
+        .toggle-link { text-align: center; margin-top: 1rem; color: #007bff; cursor: pointer; font-size: 0.9rem; }
+        #enrollmentSection, #authSection { display: none; }
+        #responseMessage { margin-top: 1rem; text-align: center; font-weight: bold; min-height: 1.2em; }
+        .success { color: green; } .error { color: red; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Auth Forms -->
+        <div id="authSection" style="display: block;">
+            <div id="loginForm">
+                <h2>Login</h2>
+                <form onsubmit="handleAuth(event, 'login')">
+                    <div class="form-group"><input type="email" id="loginEmail" placeholder="Email" required></div>
+                    <div class="form-group"><input type="password" id="loginPassword" placeholder="Password" required></div>
+                    <button type="submit">Login</button>
+                </form>
+                <div class="toggle-link" onclick="toggleAuthForms()">Don't have an account? Register</div>
+            </div>
+            <div id="registerForm" style="display: none;">
+                <h2>Register</h2>
+                <form onsubmit="handleAuth(event, 'register')">
+                    <div class="form-group"><input type="text" id="registerName" placeholder="Full Name" required></div>
+                    <div class="form-group"><input type="email" id="registerEmail" placeholder="Email" required></div>
+                    <div class="form-group"><input type="password" id="registerPassword" placeholder="Password" required></div>
+                    <button type="submit">Register</button>
+                </form>
+                <div class="toggle-link" onclick="toggleAuthForms()">Already have an account? Login</div>
+            </div>
+        </div>
+
+        <!-- Enrollment Form -->
+        <div id="enrollmentSection">
+            <h2 id="welcomeMessage"></h2>
+            <form onsubmit="handleEnrollment(event)">
+                <div class="form-group">
+                    <label for="course">Select a Course:</label>
+                    <select id="course" style="width:100%; padding: 0.5rem;">
+                        <option value="CS101">Intro to Computer Science</option>
+                        <option value="MA203">Calculus III</option>
+                        <option value="PH150">Physics for Engineers</option>
+                    </select>
+                </div>
+                <button type="submit">Enroll</button>
+            </form>
+        </div>
+        <div id="responseMessage"></div>
+    </div>
+
+<script>
+    const AUTH_API_URL = 'http://localhost/university-enrollment-system/api/auth.php';
+    const ENROLL_API_URL = 'http://localhost/university-enrollment-system/api/enroll.php';
+    const responseDiv = document.getElementById('responseMessage');
+    let jwtToken = null;
+
+    function toggleAuthForms() {
+        document.getElementById('loginForm').style.display = document.getElementById('loginForm').style.display === 'none' ? 'block' : 'none';
+        document.getElementById('registerForm').style.display = document.getElementById('registerForm').style.display === 'none' ? 'block' : 'none';
+        responseDiv.innerHTML = '';
+    }
+
+    async function handleAuth(event, action) {
+        event.preventDefault();
+        responseDiv.innerHTML = '';
+        const email = document.getElementById(`${action}Email`).value;
+        const password = document.getElementById(`${action}Password`).value;
+        const name = action === 'register' ? document.getElementById('registerName').value : undefined;
+
+        try {
+            const response = await fetch(AUTH_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action, email, password, name })
+            });
+            const result = await response.json();
+
+            if (response.ok && result.token) {
+                jwtToken = result.token;
+                document.getElementById('authSection').style.display = 'none';
+                document.getElementById('enrollmentSection').style.display = 'block';
+                document.getElementById('welcomeMessage').innerText = `Welcome, ${result.name}!`;
+            } else {
+                responseDiv.className = 'error';
+                responseDiv.innerText = result.error || 'An unknown error occurred.';
+            }
+        } catch(e) {
+            responseDiv.className = 'error';
+            responseDiv.innerText = 'Could not connect to the authentication server.';
+        }
+    }
+
+    async function handleEnrollment(event) {
+        event.preventDefault();
+        responseDiv.innerHTML = '';
+        const courseId = document.getElementById('course').value;
+
+        try {
+            const response = await fetch(ENROLL_API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${jwtToken}`
+                },
+                body: JSON.stringify({ courseId })
+            });
+            const result = await response.json();
+
+            responseDiv.className = response.ok ? 'success' : 'error';
+            responseDiv.innerText = result.message || result.error;
+        } catch(e) {
+            responseDiv.className = 'error';
+            responseDiv.innerText = 'Could not connect to the enrollment server.';
+        }
+    }
+</script>
+</body>
+</html>
